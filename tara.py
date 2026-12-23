@@ -40,6 +40,24 @@ def coz(aes, ad, veri):
     return json.loads(gzip.decompress(aes.decrypt(veri[:12], veri[12:], ad.encode())))
 
 
+def kalite_yaz(kayitlar):
+    """Görüntüden okunan ilanlardaki kelimelerin ne kadarı, düz yazı ilanlarda da geçen gerçek kelimeler?"""
+    def kelimeler(x):
+        return [k for k in re.findall(r"[^\W\d_]{4,}", o.norm(x.get("metin") or ""))]
+    ilanlar = [x for k in kayitlar for x in k.get("ilanlar", [])]
+    sozluk = {k[:6] for x in ilanlar if not x.get("ocr") for k in kelimeler(x)}
+    puanlar = []
+    for x in ilanlar:
+        if x.get("ocr"):
+            k = kelimeler(x)
+            puanlar.append((round(100 * sum(1 for w in k if w[:6] in sozluk) / len(k)) if k else 0, len(k), x["url"]))
+    if puanlar:
+        puanlar.sort()
+        print("Görüntü okuma kalitesi: ortanca %%%d (%d ilan). En düşükler:" % (puanlar[len(puanlar) // 2][0], len(puanlar)))
+        for p, n, u in puanlar[:12]:
+            print("  %%%d  %d kelime  %s" % (p, n, u))
+
+
 def main():
     sifre = os.environ.get("SAYFA_SIFRESI", "").strip()
     if len(sifre) < 10:
@@ -115,6 +133,8 @@ def main():
     sorun = [str(t) for t in bekleyen]
     if not okunan:
         sys.exit("Hiçbir gün okunamadı; sayfadaki veri değiştirilmedi.")
+
+    kalite_yaz([o.json_oku(y, {}) for y in glob.glob(os.path.join(o.ONBELLEK, "*.json"))])
 
     # şifreleyip siteye yaz; değişmeyen dosyaya dokunma, eski günleri at
     dosyalar = []
