@@ -99,7 +99,7 @@ function sonucGoster(r, gunSayisi, mukerrer) {
   if (r.terimler.length) satir("Kaç metinde geçiyor: " + r.terimler.map(t => "“" + t.yazi + "” " + t.adet).join(", ") + ".");
   for (const t of r.terimler) if (t.duzeltme) satir("“" + t.yazi + "” hiç geçmiyor; yerine en yakın kelime “" + t.duzeltme + "” arandı.");
   if (r.gizlenen) satir(r.gizlenen + " ilan, “Başlıkta bunlar geçmesin” kutusu yüzünden gizlendi.");
-  if (dizin.sorun && dizin.sorun.length) satir("Son taramada siteden okunamayanlar: " + dizin.sorun.join(", ") + ". Bir sonraki taramada yeniden denenir.", "ozet hata");
+  if (dizin.sorun && dizin.sorun.length) satir("Şu günlerde siteden indirilemeyen ilanlar var: " + dizin.sorun.map(x => /^\d/.test(x) ? tarihYaz(x) : x).join(", ") + ". Bir sonraki taramada yeniden denenir.", "ozet hata");
 
   if (!d.sonuc.length) kap.appendChild(el("p", "bos", o.kismi_adet
     ? "Aradıklarının hepsinin birlikte geçtiği ilan yok. En yakın olanlar aşağıda."
@@ -129,18 +129,22 @@ function sonucGoster(r, gunSayisi, mukerrer) {
     dugme.addEventListener("click", ekle);
     kap.appendChild(dugme); ekle();
   }
-  if (o.okunmayan.length) {
+  const listeYaz = (liste, baslik, aciklama) => {
+    if (!liste.length) return;
     const kutu = el("details", "kart okunmayan");
-    kutu.appendChild(el("summary", "", "İçi tam okunamayan " + o.okunmayan.length + " ilan (elle bakman gerekir)"));
-    kutu.appendChild(el("p", "not", "Bunlar görüntü olarak yayımlanmış ya da indirilememiş. Aradığın şey bunların içinde olabilir. Kurum adına bakıp ilgini çekeni aç."));
+    kutu.appendChild(el("summary", "", baslik));
+    kutu.appendChild(el("p", "not", aciklama));
     const ul = el("ul");
-    for (const x of o.okunmayan) {
+    for (const x of liste) {
       const li = el("li"), a = el("a", "", x.kurum + (x.baslik ? " — " + x.baslik : ""));
       a.href = x.url; a.target = "_blank"; a.rel = "noopener noreferrer";
       li.appendChild(el("span", "ozet", tarihYaz(x.tarih) + " · ")); li.appendChild(a); ul.appendChild(li);
     }
     kutu.appendChild(ul); kap.appendChild(kutu);
-  }
+  };
+  const inmeyen = o.okunmayan.filter(x => x.inmedi), gorsel = o.okunmayan.filter(x => !x.inmedi);
+  listeYaz(inmeyen, "Henüz indirilemeyen " + inmeyen.length + " metin", "Resmî Gazete sitesi tarama sırasında yanıt vermedi. Bir sonraki taramada kendiliğinden yeniden denenir. Acelen varsa adına tıklayıp aslını aç.");
+  listeYaz(gorsel, "Görüntüsü tam okunamayan " + gorsel.length + " metin", "Görüntü olarak yayımlanmış ve bazı sayfaları yazıya çevrilememiş. Aradığın şey bunların içinde olabilir; kurum adına bakıp ilgini çekeni aç.");
 }
 
 // ---- şifreli veriyi indirme ve açma

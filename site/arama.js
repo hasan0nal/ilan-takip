@@ -391,7 +391,7 @@ function ara(ayar, gunler) {
   return {tam, kismi, gizlenen, metin: sat.length, ocrOkunan: sat.filter(s => s[1].ocr).length,
     terimler: hepsi.map((k, i) => ({yazi: k.yazi, adet: sayim[i], duzeltme: k.duzeltme})),
     okunmayan: sat.filter(([, x]) => (x.okunmayan || x.hata) && !tamKume.has(x) && kurumUyar(x))
-      .map(([g, x]) => ({tarih: g.tarih, kurum: x.kurum, baslik: x.baslik || "", url: x.url}))};
+      .map(([g, x]) => ({tarih: g.tarih, kurum: x.kurum, baslik: x.baslik || "", url: x.url, inmedi: !!x.hata && !x.metin}))};
 }
 // Kart açılırken hesaplanan ayrıntılar (yalnızca gösterilen ilanlar için)
 function ayrinti(s) {

@@ -43,6 +43,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A site/veri
           git diff --cached --quiet || git commit -q -m "Günlük tarama"
+          git pull -q --rebase
           git push
       - uses: actions/upload-pages-artifact@v3
         with:

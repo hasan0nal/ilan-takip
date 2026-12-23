@@ -2,6 +2,7 @@
 """Resmî Gazete sitesini okur: günlük sayılar, mükerrerler, ilan metinleri."""
 import datetime as dt
 import html
+import http.client
 import json
 import os
 import re
@@ -9,8 +10,8 @@ import threading
 import time
 import traceback
 from concurrent.futures import ThreadPoolExecutor
-from urllib.parse import parse_qs, urljoin, urlparse
-from urllib.request import Request, urlopen
+from urllib.parse import parse_qs, quote, urljoin, urlparse
+from urllib.request import getproxies
 
 try:
     import pypdfium2 as pdfium
@@ -61,24 +62,55 @@ def hata_yaz(nerede):
 
 # ---------------------------------------------------------------- internet
 
+_yerel = threading.local()
+
+
+def _baglan():
+    """Siteye bağlantı. Her iş parçacığı kendininkini açık tutar: site çok sayıda yeni bağlantıya yanıt vermiyor."""
+    vekil = getproxies().get("https")
+    if vekil:
+        v = urlparse(vekil)
+        b = http.client.HTTPSConnection(v.hostname, v.port, timeout=25)
+        b.set_tunnel(SITE, 443)
+    else:
+        b = http.client.HTTPSConnection(SITE, timeout=25)
+    return b
+
+
+def _bir_kere(url):
+    for _ in range(4):  # yönlendirmeler
+        p = urlparse(url)
+        if p.scheme != "https" or p.hostname != SITE:
+            raise ValueError("İzin verilmeyen adres: " + url)
+        if getattr(_yerel, "b", None) is None:
+            _yerel.b = _baglan()
+        yol = quote(p.path or "/", safe="/%") + ("?" + p.query if p.query else "")
+        _yerel.b.request("GET", yol, headers={"User-Agent": TARAYICI_KIMLIK, "Connection": "keep-alive"})
+        yanit = _yerel.b.getresponse()
+        veri = yanit.read()
+        if yanit.status in (301, 302, 303, 307, 308):
+            url = urljoin(url, yanit.getheader("Location") or "")
+            continue
+        if yanit.status != 200:
+            raise OSError("HTTP %d" % yanit.status)
+        return veri
+    raise OSError("çok fazla yönlendirme")
+
+
 def indir(url):
     """Yalnızca Resmî Gazete sitesinden, https ile indirir."""
-    p = urlparse(url)
-    if p.scheme != "https" or p.hostname != SITE:
-        raise ValueError("İzin verilmeyen adres: " + url)
-    son_hata = None
     for deneme in range(4):
         try:
-            istek = Request(url, headers={"User-Agent": TARAYICI_KIMLIK})
-            with urlopen(istek, timeout=20) as yanit:
-                son = urlparse(yanit.geturl())
-                if son.hostname != SITE:
-                    raise ValueError("Beklenmeyen yönlendirme")
-                return yanit.read()
-        except Exception as e:  # ağ hatası: biraz bekle, yeniden dene
-            son_hata = e
+            return _bir_kere(url)
+        except ValueError:
+            raise
+        except Exception:  # ağ hatası: bağlantıyı kapat, bekle, yeniden dene
+            if getattr(_yerel, "b", None) is not None:
+                _yerel.b.close()
+            _yerel.b = None
+            if deneme == 3:
+                raise
             time.sleep(2 * (deneme + 1))
-    raise son_hata
 
 
 # ---------------------------------------------------------------- metin
@@ -129,7 +161,8 @@ def pdf_metni(veri):
                 ts.close()
                 # az yazı + büyük resim (ya da hiç yazı yok) = taranmış sayfa
                 uzunluk = len(yazi.strip())
-                gorsel = uzunluk < 1200 and resim_payi(sayfa) > 0.15
+                pay = resim_payi(sayfa) if uzunluk < 1200 else 0
+                gorsel = pay > 0.15 or (uzunluk < 200 and pay > 0.02)
                 gorsel = gorsel or (uzunluk < 5 and any(True for _ in sayfa.get_objects(max_depth=1)))
                 if gorsel and ocr.durum()["hazir"]:
                     en, boy = sayfa.get_size()
@@ -355,7 +388,7 @@ def ilan_metni_getir(ilan):
             yazi = re.sub(r"\s+", " ", yazi)
             yazi = re.sub(r"(?i)</p>|<br\s*/?>|</tr>", "\n", yazi)
             metin, okunmayan, okunan = satirlari_temizle(html.unescape(re.sub(r"<[^>]+>", " ", yazi))), 0, 0
-        ilan.update(metin=metin, okunmayan=okunmayan, ocr=okunan)
+        ilan.update(metin=metin, okunmayan=okunmayan, ocr=okunan, sv=2)
         ilan.pop("hata", None)
         if not ilan.get("baslik"):
             ilan["baslik"] = basliktan_cikar(metin)
@@ -367,7 +400,9 @@ def ilan_metni_getir(ilan):
 def metinleri_tamamla(yol, kayit, bolumler, ilerleme):
     ocr_var = ocr.durum()["hazir"]
     eksik = [i for i in kayit["ilanlar"] if i["bolum"] in bolumler
-             and (i.get("metin") is None or (i.get("okunmayan") and ocr_var))]
+             and (i.get("metin") is None or (i.get("okunmayan") and ocr_var)
+                  # önceki sürüm küçük resimli ilanları boş sanıyordu: kısa kalanlara bir kez daha bak
+                  or (len(i["metin"]) < 200 and i.get("sv") != 2))]
     if not eksik:
         return
     yapilan = [0]
