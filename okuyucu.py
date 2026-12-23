@@ -27,6 +27,7 @@ HATA_DOSYA = os.path.join(VERI, "hata.txt")
 TARAYICI_KIMLIK = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) RGTakip/2.0"
 BOLUMLER = {"yargi": "Yargı İlânları", "ihale": "Artırma, Eksiltme ve İhale İlânları",
             "cesitli": "Çeşitli İlânlar", "mevzuat": "Mevzuat (yönetmelik, karar, tebliğ)"}
+ISCI = 4  # aynı anda indirilen metin sayısı
 PDF_KILIT = threading.Lock()  # pdfium aynı anda tek iş yapabilir; kilitsiz program çökebilir
 
 
@@ -66,17 +67,17 @@ def indir(url):
     if p.scheme != "https" or p.hostname != SITE:
         raise ValueError("İzin verilmeyen adres: " + url)
     son_hata = None
-    for deneme in range(3):
+    for deneme in range(4):
         try:
             istek = Request(url, headers={"User-Agent": TARAYICI_KIMLIK})
-            with urlopen(istek, timeout=30) as yanit:
+            with urlopen(istek, timeout=20) as yanit:
                 son = urlparse(yanit.geturl())
                 if son.hostname != SITE:
                     raise ValueError("Beklenmeyen yönlendirme")
                 return yanit.read()
         except Exception as e:  # ağ hatası: biraz bekle, yeniden dene
             son_hata = e
-            time.sleep(1.5 * (deneme + 1))
+            time.sleep(2 * (deneme + 1))
     raise son_hata
 
 
@@ -378,6 +379,6 @@ def metinleri_tamamla(yol, kayit, bolumler, ilerleme):
             yapilan[0] += 1
             ilerleme(yapilan[0], len(eksik))
 
-    with ThreadPoolExecutor(max_workers=4) as havuz:
+    with ThreadPoolExecutor(max_workers=ISCI) as havuz:
         list(havuz.map(calis, eksik))
     json_yaz(yol, kayit)

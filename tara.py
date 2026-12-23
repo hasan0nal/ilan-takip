@@ -2,6 +2,7 @@
 """Resmî Gazete'nin son günlerini okur, şifreleyip site/veri klasörüne yazar.
 GitHub Actions günde iki kez çalıştırır. Şifre: SAYFA_SIFRESI ortam değişkeni."""
 import base64
+import collections
 import datetime as dt
 import glob
 import gzip
@@ -11,6 +12,7 @@ import os
 import re
 import shutil
 import sys
+import time
 
 from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
@@ -21,6 +23,7 @@ import okuyucu as o
 SITE_VERI = os.path.join(o.KLASOR, "site", "veri")
 DIZIN = os.path.join(SITE_VERI, "dizin.json")
 TUR = 600000  # PBKDF2 tur sayısı
+TEKRAR, BEKLE, SURE = 6, 60, 60 * 60  # en çok tur, turlar arası saniye, yeniden deneme için üst süre
 
 
 def anahtar_uret(sifre, tuz):
@@ -67,32 +70,49 @@ def main():
     bugun = (dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=3)).date()
     ilk = bugun - dt.timedelta(days=gun - 1)
     en_eski = bugun - dt.timedelta(days=sakla - 1)
-    sorun, okunan = [], 0
     print("Yazı tanıma:", ocr.durum(), flush=True)
-    for i in range(gun):
-        tarih = bugun - dt.timedelta(days=i)
-        try:
-            kayit = o.gunu_oku(tarih, bugun)
-            if kayit.get("yok"):
-                print(tarih, "sayı yok", flush=True)
-                continue
-            o.metinleri_tamamla(o.gun_dosyasi(tarih), kayit, list(o.BOLUMLER), lambda a, b: None)
-            okunan += 1
-            print(tarih, len(kayit["ilanlar"]), "metin,", sum(1 for x in kayit["ilanlar"] if x.get("ocr")),
-                  "görüntüden okundu,", sum(1 for x in kayit["ilanlar"] if x.get("okunmayan") or x.get("hata")),
-                  "okunamadı", flush=True)
-        except Exception as e:
-            o.hata_yaz(str(tarih))
-            print(tarih, "OKUNAMADI:", e, flush=True)
-            sorun.append(tarih.isoformat())
-    try:
-        for kayit in o.mukerrerleri_oku(ilk, bugun):
-            o.metinleri_tamamla(kayit["dosya"], kayit, list(o.BOLUMLER), lambda a, b: None)
-            print(kayit["tarih"], "mükerrer,", len(kayit["ilanlar"]), "metin", flush=True)
-    except Exception as e:
-        o.hata_yaz("mükerrer")
-        print("Mükerrer sayılar OKUNAMADI:", e, flush=True)
-        sorun.append("mükerrer")
+    bas = time.monotonic()
+    bekleyen = [bugun - dt.timedelta(days=i) for i in range(gun)] + ["mükerrer"]
+    okunan, sorun = set(), []
+    # Site zaman zaman yanıt vermiyor: eksik kalanlar aralıklarla ve daha yavaş yeniden denenir
+    for tur in range(1, TEKRAR + 1):
+        if tur > 1:
+            if time.monotonic() - bas > SURE:
+                print("Süre doldu; kalanlar bir sonraki taramada denenir.", flush=True)
+                break
+            print("--- %d. tur: %s" % (tur, ", ".join(map(str, bekleyen))), flush=True)
+            time.sleep(BEKLE)
+            o.ISCI = 2
+        kalan = []
+        for t in bekleyen:
+            try:
+                if t == "mükerrer":
+                    kayitlar = [(k["dosya"], k) for k in o.mukerrerleri_oku(ilk, bugun)]
+                else:
+                    k = o.gunu_oku(t, bugun)
+                    if k.get("yok"):
+                        print(t, "sayı yok", flush=True)
+                        continue
+                    kayitlar = [(o.gun_dosyasi(t), k)]
+                eksik = False
+                for yol, k in kayitlar:
+                    o.metinleri_tamamla(yol, k, list(o.BOLUMLER), lambda a, b: None)
+                    okunan.add(yol)
+                    hatalar = collections.Counter(x["hata"] for x in k["ilanlar"] if x.get("hata"))
+                    eksik = eksik or bool(hatalar)
+                    print(t, len(k["ilanlar"]), "metin,", sum(1 for x in k["ilanlar"] if x.get("ocr")),
+                          "görüntüden okundu,", sum(1 for x in k["ilanlar"] if x.get("okunmayan")),
+                          "görüntüsü okunamadı,", sum(hatalar.values()), "indirilemedi", dict(hatalar) or "", flush=True)
+                if eksik:
+                    kalan.append(t)
+            except Exception as e:
+                o.hata_yaz(str(t))
+                print(t, "OKUNAMADI:", e, flush=True)
+                kalan.append(t)
+        bekleyen = kalan
+        if not bekleyen:
+            break
+    sorun = [str(t) for t in bekleyen]
     if not okunan:
         sys.exit("Hiçbir gün okunamadı; sayfadaki veri değiştirilmedi.")
 
