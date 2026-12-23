@@ -1,0 +1,51 @@
+name: Resmî Gazete taraması
+
+on:
+  schedule:
+    # UTC. Türkiye saatiyle 07:23 ve 20:41 (akşamki, gün içinde çıkan mükerrer sayılar için)
+    - cron: "23 4 * * *"
+    - cron: "41 17 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: tarama
+  cancel-in-progress: false
+
+jobs:
+  tara:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    environment:
+      name: github-pages
+      url: ${{ steps.yayin.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Gerekli parçalar
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q tesseract-ocr tesseract-ocr-tur
+          pip install -q -r requirements.txt
+      - name: Tara
+        env:
+          SAYFA_SIFRESI: ${{ secrets.SAYFA_SIFRESI }}
+        run: python tara.py
+      - name: Şifreli veriyi sakla
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A site/veri
+          git diff --cached --quiet || git commit -q -m "Günlük tarama"
+          git push
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: yayin
+        uses: actions/deploy-pages@v4

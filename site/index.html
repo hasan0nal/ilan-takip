@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>İlan Takip</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<style>
+  :root {
+    --paper:#f7f3ea; --surface:#ffffff; --rule:#d9d1c2; --ink:#1c1917; --muted:#5f574e;
+    --brand:#b3131b; --on-brand:#ffffff; --brand-text:#9c0f16; --highlight:#f3d36b; --info:#1f3a5f;
+    --space-1:4px; --space-2:8px; --space-4:16px; --space-6:24px; --space-8:32px;
+    --radius-sm:2px; --radius-md:4px; --radius-lg:8px;
+    --font-serif:"Source Serif 4", Georgia, "Times New Roman", serif;
+    --font-sans:"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper:#171412; --surface:#211d1a; --rule:#3a342e; --ink:#f2ece1; --muted:#a89f93;
+      --brand:#c9252c; --brand-text:#f0878a; --highlight:#6b5310; --info:#9dbbe0;
+    }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--paper); color:var(--ink); font:400 15px/24px var(--font-sans); }
+  .sayfa { max-width:920px; margin:0 auto; padding:var(--space-8) var(--space-4) 96px; }
+  header { border-bottom:1px solid var(--rule); padding-bottom:var(--space-4); margin-bottom:var(--space-6); }
+  h1 { font:600 40px/44px var(--font-serif); margin:0; letter-spacing:-.01em; }
+  header p { margin:var(--space-2) 0 0; color:var(--muted); font-size:13px; line-height:18px; }
+  h2 { font:600 17px/24px var(--font-sans); margin:0 0 var(--space-2); }
+  label, .etiket { display:block; font:600 12px/16px var(--font-sans); letter-spacing:.04em; text-transform:uppercase; color:var(--muted); margin-bottom:var(--space-1); }
+  .ipucu { font-size:13px; line-height:18px; color:var(--muted); margin:var(--space-1) 0 0; }
+  input:not([type=checkbox]), select { width:100%; font:inherit; color:var(--ink); background:var(--surface); border:1px solid var(--rule); border-radius:var(--radius-md); padding:10px 12px; min-height:44px; }
+  input:not([type=checkbox]):focus-visible, select:focus-visible, button:focus-visible, summary:focus-visible, a:focus-visible { outline:2px solid var(--info); outline-offset:2px; }
+  #kelimeler { font-size:17px; min-height:52px; }
+  .form { background:var(--surface); border:1px solid var(--rule); border-radius:var(--radius-lg); padding:var(--space-4); }
+  .ana { display:flex; gap:var(--space-2); align-items:flex-start; }
+  .ana > div { flex:1; min-width:0; }
+  button.birincil { font:600 15px/24px var(--font-sans); background:var(--brand); color:var(--on-brand); border:0; border-radius:var(--radius-md); padding:14px 24px; min-height:52px; cursor:pointer; margin-top:20px; white-space:nowrap; }
+  button.birincil:disabled { opacity:.55; cursor:default; }
+  .detay { border-top:1px solid var(--rule); margin-top:var(--space-4); padding-top:var(--space-4); }
+  .izgara { display:grid; grid-template-columns:1fr 1fr; gap:var(--space-4); }
+  .genis { grid-column:1 / -1; }
+  .kutular { display:flex; flex-wrap:wrap; gap:var(--space-2) var(--space-4); }
+  .kutular label { display:flex; align-items:center; gap:var(--space-2); font:400 15px/24px var(--font-sans); letter-spacing:0; text-transform:none; color:var(--ink); margin:0; min-height:32px; cursor:pointer; }
+  .kutular input { width:18px; height:18px; accent-color:var(--brand); }
+  .durum { margin:var(--space-6) 0 var(--space-4); }
+  .cubuk { height:4px; background:var(--rule); border-radius:var(--radius-sm); overflow:hidden; margin-top:var(--space-2); }
+  .cubuk i { display:block; height:100%; width:0; background:var(--brand); transition:width .3s; }
+  .ozet { font-size:13px; line-height:18px; color:var(--muted); }
+  .hata { color:var(--brand-text); font-weight:600; }
+  .gun { font:600 24px/30px var(--font-serif); margin:var(--space-8) 0 var(--space-4); padding-bottom:var(--space-2); border-bottom:1px solid var(--rule); }
+  .gun small { font:400 13px/18px var(--font-sans); color:var(--muted); margin-left:var(--space-2); }
+  .kart { background:var(--surface); border:1px solid var(--rule); border-radius:var(--radius-lg); padding:var(--space-4); margin-bottom:var(--space-6); }
+  .ust { display:flex; flex-wrap:wrap; gap:var(--space-2); align-items:center; font-size:13px; line-height:18px; color:var(--muted); margin-bottom:var(--space-2); }
+  .yeni { background:var(--brand); color:var(--on-brand); font:600 12px/16px var(--font-sans); padding:2px 8px; border-radius:var(--radius-sm); }
+  .kart h3 { font:600 24px/30px var(--font-serif); margin:0 0 var(--space-1); overflow-wrap:anywhere; }
+  .kurum { font-weight:600; margin:0 0 var(--space-2); overflow-wrap:anywhere; }
+  .kelime, mark { background:var(--highlight); color:var(--ink); border-radius:var(--radius-sm); }
+  .kelime { padding:0 6px; }
+  .kelime { font:600 12px/20px var(--font-sans); display:inline-block; }
+  .bolum { margin-top:var(--space-4); }
+  .bolum ul { margin:0; padding-left:20px; }
+  .bolum li { margin-bottom:var(--space-1); overflow-wrap:anywhere; }
+  .tarihler li { color:var(--info); }
+  .ornek { margin:0 0 var(--space-2); padding-left:var(--space-4); border-left:1px solid var(--rule); overflow-wrap:anywhere; }
+  .not { font-size:13px; line-height:18px; color:var(--muted); margin:var(--space-2) 0 0; }
+  details { margin-top:var(--space-4); border-top:1px solid var(--rule); padding-top:var(--space-2); }
+  summary { cursor:pointer; font-weight:600; min-height:32px; }
+  .tam { white-space:pre-wrap; overflow-wrap:anywhere; font-size:13px; line-height:20px; max-height:480px; overflow:auto; margin:var(--space-2) 0 0; }
+  a { color:var(--brand-text); }
+  .kaynak { display:inline-block; margin-top:var(--space-4); font-weight:600; }
+  .okunmayan { margin-top:var(--space-8); } .okunmayan ul { padding-left:20px; } .okunmayan li { margin-bottom:var(--space-2); overflow-wrap:anywhere; }
+  button.ikincil { display:block; width:100%; font:600 15px/24px var(--font-sans); background:var(--surface); color:var(--ink); border:1px solid var(--rule); border-radius:var(--radius-md); padding:10px 24px; min-height:44px; cursor:pointer; }
+  .durum .ozet { margin:0 0 var(--space-1); }
+  button.duz { margin-top:0; }
+  button.baglanti { font:inherit; font-size:13px; background:none; border:0; padding:12px 0; color:var(--muted); text-decoration:underline; cursor:pointer; }
+  [hidden] { display:none !important; }
+  .bos { text-align:center; color:var(--muted); padding:var(--space-8) 0; }
+  @media (max-width:640px) {
+    h1 { font-size:30px; line-height:34px; }
+    .ana { flex-direction:column; } .ana > div { width:100%; }
+    button.birincil { margin-top:0; width:100%; }
+    .izgara { grid-template-columns:1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="sayfa">
+  <header>
+    <h1>İlan Takip</h1>
+    <p>Kişisel araçtır, resmî bir site değildir. Bilgiler resmigazete.gov.tr adresinden günde iki kez alınır. <span id="guncel"></span></p>
+  </header>
+
+  <form class="form" id="giris" hidden>
+    <label for="sifre">Sayfa şifresi</label>
+    <div class="ana">
+      <div><input type="password" id="sifre" autocomplete="current-password" required>
+      <p class="ipucu">Bu cihazda bir kere yazman yeterli. Başkasının cihazıysa işi bitince “Çıkış” de.</p></div>
+      <button class="birincil duz" type="submit">Aç</button>
+    </div>
+    <p class="hata" id="girisHata" role="alert"></p>
+  </form>
+
+  <form class="form" id="form" autocomplete="off" hidden>
+    <div class="ana">
+      <div>
+        <label for="kelimeler">Ne arıyorsun</label>
+        <input type="text" id="kelimeler" placeholder="ankara araştırma görevlisi">
+        <p class="ipucu">Düz yaz, program kelimeleri kendi ayırır. Hepsinin geçtiği ilanlar üstte, bir kısmının geçtiği ilanlar altta çıkar. Türkçe harf ve küçük yazım hataları sorun olmaz. Aynen aranacak ifadeyi "tırnak" içine al.</p>
+      </div>
+      <button class="birincil" id="dugme" type="submit">Ara</button>
+    </div>
+
+    <div class="detay">
+      <h2>Detaylı arama</h2>
+      <div class="izgara">
+        <div class="genis">
+          <label for="ifade">Tam şu ifade geçsin</label>
+          <input type="text" id="ifade" placeholder="öğretim üyesi alınacaktır">
+        </div>
+        <div>
+          <label for="hepsi">Mutlaka geçsin</label>
+          <input type="text" id="hepsi" placeholder="Ankara, KPSS">
+        </div>
+        <div>
+          <label for="haric">Başlıkta bunlar geçmesin</label>
+          <input type="text" id="haric" placeholder="iptal, düzeltme">
+        </div>
+        <div>
+          <label for="kurum">Kurum adında geçsin</label>
+          <input type="text" id="kurum" placeholder="üniversite, belediye, bakanlık">
+        </div>
+        <div>
+          <label for="gun">Kaç günlük sayıda aransın</label>
+          <select id="gun">
+            <option value="1">Yalnızca bugün</option>
+            <option value="3">Son 3 gün</option>
+            <option value="7">Son 7 gün</option>
+            <option value="14">Son 14 gün</option>
+            <option value="30">Son 30 gün</option>
+          </select>
+        </div>
+        <div class="genis">
+          <span class="etiket">Hangi bölümlerde aransın</span>
+          <div class="kutular">
+            <label><input type="checkbox" name="bolum" value="ihale"> Artırma, eksiltme ve ihale ilânları</label>
+            <label><input type="checkbox" name="bolum" value="cesitli"> Çeşitli ilânlar (personel alımı, duyurular)</label>
+            <label><input type="checkbox" name="bolum" value="yargi"> Yargı ilânları</label>
+            <label><input type="checkbox" name="bolum" value="mevzuat"> Mevzuat (yönetmelik, karar, tebliğ)</label>
+          </div>
+          <p class="ipucu">Yazdıkların yalnızca bu cihazda saklanır; sayfayı bir sonraki açışında arama kendiliğinden yapılır.</p>
+        </div>
+      </div>
+    </div>
+  </form>
+
+  <div class="durum" id="durum" aria-live="polite"></div>
+  <main id="sonuc"></main>
+  <p><button class="baglanti" id="cikis" type="button" hidden>Çıkış (şifreyi bu cihazdan sil)</button></p>
+</div>
+
+<script src="arama.js"></script>
+<script src="sayfa.js"></script>
+</body>
+</html>
