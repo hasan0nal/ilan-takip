@@ -25,7 +25,7 @@ function formuOku() {
 }
 function formuDoldur(a) {
   for (const k of ["kelimeler", "ifade", "hepsi", "haric", "kurum"]) $(k).value = a[k] || "";
-  $("gun").value = [1,3,7,14,30].includes(a.gun) ? a.gun : 7;
+  $("gun").value = [...$("gun").options].some(o => Number(o.value) === a.gun) ? a.gun : 7;
   const b = a.bolumler && a.bolumler.length ? a.bolumler : ["ihale", "cesitli", "yargi", "mevzuat"];
   document.querySelectorAll("input[name=bolum]").forEach(x => x.checked = b.includes(x.value));
 }
@@ -229,6 +229,9 @@ $("giris").addEventListener("submit", async e => {
     dizin = await r.json();
     if (!dizin.dosyalar.length) throw 0;
   } catch (e) { return hataGoster("Henüz tarama verisi yok ya da internete ulaşılamıyor."); }
+  // henüz taranmamış kadar eski günleri seçenek olarak gösterme
+  const gunSayisi = dizin.dosyalar.filter(d => !d.ad.includes("M")).length;
+  for (const o of [...$("gun").options]) if (Number(o.value) > Math.max(7, gunSayisi)) o.remove();
   const t = new Date(dizin.guncelleme);
   $("guncel").textContent = "Son tarama: " + t.toLocaleString("tr-TR", {dateStyle: "long", timeStyle: "short"}) + ".";
   if (Date.now() - t > 2.5 * 864e5) { $("guncel").className = "hata"; $("guncel").textContent += " Tarama durmuş olabilir; GitHub’daki Actions sayfasına bak."; }

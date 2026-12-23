@@ -42,7 +42,8 @@ def main():
     if len(sifre) < 10:
         sys.exit("SAYFA_SIFRESI yok ya da çok kısa. GitHub'da Settings > Secrets and variables > Actions "
                  "bölümünden en az 10 karakterlik bir şifre ekle.")
-    gun = int(os.environ.get("GUN") or 30)
+    gun = int(os.environ.get("GUN") or 7)  # her seferinde bakılan gün
+    sakla = max(gun, 30)  # taranmış günler bu kadar süre sayfada kalır
     os.makedirs(SITE_VERI, exist_ok=True)
     shutil.rmtree(o.ONBELLEK, ignore_errors=True)
     os.makedirs(o.ONBELLEK)
@@ -65,6 +66,7 @@ def main():
     # Türkiye saatiyle bugün
     bugun = (dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=3)).date()
     ilk = bugun - dt.timedelta(days=gun - 1)
+    en_eski = bugun - dt.timedelta(days=sakla - 1)
     sorun, okunan = [], 0
     print("Yazı tanıma:", ocr.durum(), flush=True)
     for i in range(gun):
@@ -99,7 +101,7 @@ def main():
     eski_ozet = {d["ad"]: d for d in dizin.get("dosyalar", [])}
     for yol in sorted(glob.glob(os.path.join(o.ONBELLEK, "*.json")), reverse=True):
         ad = os.path.basename(yol)[:-5]
-        if not re.fullmatch(r"\d{8}(M\d+)?", ad) or ad[:8] < ilk.strftime("%Y%m%d"):
+        if not re.fullmatch(r"\d{8}(M\d+)?", ad) or ad[:8] < en_eski.strftime("%Y%m%d"):
             continue
         kayit = o.json_oku(yol, None)
         kayit.pop("dosya", None)
